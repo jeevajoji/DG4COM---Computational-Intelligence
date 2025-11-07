@@ -1,8 +1,5 @@
-"""
-Operator Enhancement - Bespoke Nutrient-Aware Crossover
-Implements intelligent crossover that preserves nutritional balance
-Compares against standard blend crossover
-"""
+# Operator Enhancement - nutrient-aware crossover
+# compares standard vs intelligent crossover
 import random
 import numpy as np
 import pandas as pd
@@ -10,22 +7,19 @@ from deap import base, creator, tools
 import time
 from scipy.stats import ttest_ind
 
-# ============================================================================
-# CONFIGURATION
-# ============================================================================
+# Config
 MIN_WEIGHT_KG = 0.02
 MAX_WEIGHT_KG = 0.5
 
-# Use optimized parameters from parameter tuning
 N_POP = 250
 N_GEN = 50
 MUT_PB = 0.1
 CX_PB = 0.6
 TOURNAMENT_SIZE = 3
 
-N_RUNS = 10  # Number of experimental runs
+N_RUNS = 10
 
-# Nutritional targets for intelligent crossover
+# nutrient targets for intelligent crossover
 NUTRIENT_TARGETS = {
     'Protein': 50,
     'Carbohydrates': 100,
@@ -35,10 +29,9 @@ NUTRIENT_TARGETS = {
     'Fiber': 25
 }
 
-# ============================================================================
-# DATA & FITNESS
-# ============================================================================
+# Data & fitness
 class FoodDB:
+    # singleton
     _instance = None
     def __new__(cls):
         if cls._instance is None:
@@ -46,13 +39,13 @@ class FoodDB:
             df = pd.read_csv('foods_train.csv', index_col=0)
             cls._instance.df = df
             cls._instance.foods = df.columns.tolist()
-            # Precompute nutrient contribution of each food
-            cls._instance.nutrient_matrix = df.values  # nutrients x foods
+            # cache nutrient matrix for speed
+            cls._instance.nutrient_matrix = df.values
             cls._instance.nutrient_names = df.index.tolist()
         return cls._instance
 
 def get_nutrient_totals(individual):
-    """Fast nutrient calculation using matrix multiplication"""
+    # fast matrix calculation
     db = FoodDB()
     weights = np.array(individual) * 10
     return db.nutrient_matrix @ weights

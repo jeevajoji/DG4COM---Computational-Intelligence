@@ -1,7 +1,4 @@
-"""
-Diversity Analysis - Fitness Sharing Enhancement
-Compares original GA vs GA with Fitness Sharing diversity preservation
-"""
+# Diversity Analysis - comparing fitness sharing vs standard GA
 import random
 import numpy as np
 import pandas as pd
@@ -9,28 +6,24 @@ from deap import base, creator, tools
 import time
 from scipy.stats import ttest_ind
 
-# ============================================================================
-# CONFIGURATION
-# ============================================================================
+# Config
 MIN_WEIGHT_KG = 0.02
 MAX_WEIGHT_KG = 0.5
 
-# Use optimized parameters from parameter tuning
+# use tuned parameters
 N_POP = 250
 N_GEN = 50
 MUT_PB = 0.1
 CX_PB = 0.6
 TOURNAMENT_SIZE = 3
 
-# Fitness Sharing Parameters
-SHARING_RADIUS = 0.3  # Niche radius (sigma_share)
-ALPHA = 1.0  # Sharing function shape parameter
+# fitness sharing params
+SHARING_RADIUS = 0.3  # sigma
+ALPHA = 1.0  # shape parameter
 
-N_RUNS = 10  # Number of experimental runs
+N_RUNS = 10
 
-# ============================================================================
-# DATA & FITNESS
-# ============================================================================
+# Data & fitness
 class FoodDB:
     _instance = None
     def __new__(cls):
@@ -42,7 +35,7 @@ class FoodDB:
         return cls._instance
 
 def fitness(individual):
-    """Calculate fitness for a meal plan"""
+    # meal fitness calculation
     db = FoodDB()
     weights = np.array(individual) * 10
     totals = db.df.values @ weights
@@ -80,15 +73,12 @@ def fitness(individual):
     
     return (base * (1 + bonus),)
 
-# ============================================================================
-# DIVERSITY METRICS
-# ============================================================================
+# Diversity metrics
 def euclidean_distance(ind1, ind2):
-    """Calculate Euclidean distance between two individuals"""
     return np.sqrt(sum((a - b)**2 for a, b in zip(ind1, ind2)))
 
 def calculate_diversity(population):
-    """Calculate average pairwise distance in population"""
+    # average pairwise distance
     if len(population) < 2:
         return 0.0
     
@@ -100,24 +90,16 @@ def calculate_diversity(population):
     return np.mean(distances) if distances else 0.0
 
 def sharing_function(distance, sigma_share, alpha):
-    """
-    Calculate sharing value based on distance
-    sigma_share: niche radius
-    alpha: shape parameter (usually 1.0)
-    """
+    # fitness sharing function
     if distance < sigma_share:
         return 1.0 - (distance / sigma_share) ** alpha
     else:
         return 0.0
 
 def apply_fitness_sharing(population, sigma_share=SHARING_RADIUS, alpha=ALPHA):
-    """
-    Apply fitness sharing to population
-    Reduces fitness of individuals in crowded regions
-    """
+    # reduce fitness in crowded regions
     n = len(population)
     
-    # Calculate niche counts for each individual
     niche_counts = []
     for i in range(n):
         niche_count = 0.0
@@ -126,18 +108,16 @@ def apply_fitness_sharing(population, sigma_share=SHARING_RADIUS, alpha=ALPHA):
             niche_count += sharing_function(distance, sigma_share, alpha)
         niche_counts.append(niche_count)
     
-    # Adjust fitness by dividing by niche count
+    # adjust fitness
     for i, ind in enumerate(population):
         if niche_counts[i] > 0:
             original_fitness = ind.fitness.values[0]
             shared_fitness = original_fitness / niche_counts[i]
             ind.fitness.values = (shared_fitness,)
 
-# ============================================================================
-# GA OPERATORS
-# ============================================================================
+# GA operators
 def init_individual():
-    """Initialize a random meal plan"""
+    # random meal initialization
     db = FoodDB()
     ind = [0.0] * len(db.foods)
     for i in random.sample(range(len(db.foods)), random.randint(6, 12)):
@@ -145,7 +125,7 @@ def init_individual():
     return ind
 
 def crossover(ind1, ind2):
-    """Blend crossover operator"""
+    # blend crossover
     for i in range(len(ind1)):
         if random.random() < 0.5:
             gamma = (1 + 0.8) * random.random() - 0.4
@@ -156,7 +136,7 @@ def crossover(ind1, ind2):
     return ind1, ind2
 
 def mutate(ind):
-    """Mutation operator with Gaussian and uniform components"""
+    # gaussian + uniform mutation
     for i in range(len(ind)):
         if random.random() < 0.3:
             if random.random() < 0.4:
@@ -168,13 +148,11 @@ def mutate(ind):
             ind[i] = max(MIN_WEIGHT_KG, min(MAX_WEIGHT_KG, ind[i]))
     return (ind,)
 
-# ============================================================================
-# GA IMPLEMENTATIONS
-# ============================================================================
+# GA implementations
 def run_original_ga():
-    """Run original GA without fitness sharing"""
+    # standard GA without fitness sharing
     
-    # Setup DEAP
+    # setup
     if hasattr(creator, "FitnessMax"): del creator.FitnessMax
     if hasattr(creator, "Individual"): del creator.Individual
     creator.create("FitnessMax", base.Fitness, weights=(1.0,))
@@ -240,9 +218,9 @@ def run_original_ga():
     }
 
 def run_fitness_sharing_ga():
-    """Run GA with fitness sharing for diversity preservation"""
+    # GA with fitness sharing for diversity
     
-    # Setup DEAP
+    # setup
     if hasattr(creator, "FitnessMax"): del creator.FitnessMax
     if hasattr(creator, "Individual"): del creator.Individual
     creator.create("FitnessMax", base.Fitness, weights=(1.0,))
@@ -323,24 +301,18 @@ def run_fitness_sharing_ga():
         'final_diversity': diversity_history[-1]
     }
 
-# ============================================================================
-# COMPARISON & ANALYSIS
-# ============================================================================
+# Comparison
 def compare_algorithms():
-    """Run both algorithms multiple times and compare results"""
+    # run both and compare
     
     print("="*70)
     print("DIVERSITY ANALYSIS - FITNESS SHARING")
     print("="*70)
-    print(f"\nConfiguration:")
-    print(f"  Population Size: {N_POP}")
-    print(f"  Generations: {N_GEN}")
-    print(f"  Mutation Prob: {MUT_PB}")
-    print(f"  Crossover Prob: {CX_PB}")
-    print(f"  Runs per algorithm: {N_RUNS}")
-    print(f"\nFitness Sharing Parameters:")
-    print(f"  Sharing Radius (σ_share): {SHARING_RADIUS}")
-    print(f"  Shape Parameter (α): {ALPHA}")
+    print(f"\nConfig:")
+    print(f"  Pop: {N_POP}, Gen: {N_GEN}, Mut: {MUT_PB}, Cx: {CX_PB}")
+    print(f"  Runs: {N_RUNS}")
+    print(f"\nFitness Sharing:")
+    print(f"  Sigma: {SHARING_RADIUS}, Alpha: {ALPHA}")
     
     # Store results
     original_results = {
@@ -359,9 +331,9 @@ def compare_algorithms():
         'fitness_history': []
     }
     
-    # Run Original GA
+    # Run original GA
     print("\n" + "="*70)
-    print("RUNNING ORIGINAL GA (No Diversity Preservation)")
+    print("ORIGINAL GA (No Diversity Control)")
     print("="*70)
     for run in range(N_RUNS):
         print(f"\nRun {run+1}/{N_RUNS}:", end=" ", flush=True)
@@ -377,9 +349,9 @@ def compare_algorithms():
         
         print(f"Fitness={result['best_fitness']:.4f}, Diversity={result['final_diversity']:.4f}, Time={elapsed:.2f}s")
     
-    # Run Fitness Sharing GA
+    # Run fitness sharing GA
     print("\n" + "="*70)
-    print("RUNNING FITNESS SHARING GA (Diversity Preservation)")
+    print("FITNESS SHARING GA (Diversity Control)")
     print("="*70)
     for run in range(N_RUNS):
         print(f"\nRun {run+1}/{N_RUNS}:", end=" ", flush=True)
@@ -395,120 +367,120 @@ def compare_algorithms():
         
         print(f"Fitness={result['best_fitness']:.4f}, Diversity={result['final_diversity']:.4f}, Time={elapsed:.2f}s")
     
-    # Statistical Analysis
+    # stats
     print("\n" + "="*70)
     print("STATISTICAL COMPARISON")
     print("="*70)
     
-    # Fitness comparison
+    # fitness
     orig_fit_mean = np.mean(original_results['fitness'])
     orig_fit_std = np.std(original_results['fitness'])
     shar_fit_mean = np.mean(sharing_results['fitness'])
     shar_fit_std = np.std(sharing_results['fitness'])
     
-    print(f"\nBest Fitness:")
-    print(f"  Original GA:       {orig_fit_mean:.4f} ± {orig_fit_std:.4f}")
-    print(f"  Fitness Sharing:   {shar_fit_mean:.4f} ± {shar_fit_std:.4f}")
-    print(f"  Difference:        {((shar_fit_mean-orig_fit_mean)/orig_fit_mean*100):+.2f}%")
+    print(f"\nFitness:")
+    print(f"  Original:      {orig_fit_mean:.4f} ± {orig_fit_std:.4f}")
+    print(f"  Sharing:       {shar_fit_mean:.4f} ± {shar_fit_std:.4f}")
+    print(f"  Difference:    {((shar_fit_mean-orig_fit_mean)/orig_fit_mean*100):+.2f}%")
     
-    # Diversity comparison
+    # diversity
     orig_div_mean = np.mean(original_results['diversity'])
     orig_div_std = np.std(original_results['diversity'])
     shar_div_mean = np.mean(sharing_results['diversity'])
     shar_div_std = np.std(sharing_results['diversity'])
     
-    print(f"\nFinal Diversity:")
-    print(f"  Original GA:       {orig_div_mean:.4f} ± {orig_div_std:.4f}")
-    print(f"  Fitness Sharing:   {shar_div_mean:.4f} ± {shar_div_std:.4f}")
-    print(f"  Improvement:       {((shar_div_mean-orig_div_mean)/orig_div_mean*100):+.2f}%")
+    print(f"\nDiversity:")
+    print(f"  Original:      {orig_div_mean:.4f} ± {orig_div_std:.4f}")
+    print(f"  Sharing:       {shar_div_mean:.4f} ± {shar_div_std:.4f}")
+    print(f"  Improvement:   {((shar_div_mean-orig_div_mean)/orig_div_mean*100):+.2f}%")
     
-    # Time comparison
+    # time
     orig_time_mean = np.mean(original_results['time'])
     shar_time_mean = np.mean(sharing_results['time'])
     
-    print(f"\nExecution Time:")
-    print(f"  Original GA:       {orig_time_mean:.2f}s")
-    print(f"  Fitness Sharing:   {shar_time_mean:.2f}s")
-    print(f"  Overhead:          {((shar_time_mean-orig_time_mean)/orig_time_mean*100):+.2f}%")
+    print(f"\nTime:")
+    print(f"  Original:      {orig_time_mean:.2f}s")
+    print(f"  Sharing:       {shar_time_mean:.2f}s")
+    print(f"  Overhead:      {((shar_time_mean-orig_time_mean)/orig_time_mean*100):+.2f}%")
     
-    # T-tests
-    print(f"\nStatistical Significance (t-test):")
+    # t-tests
+    print(f"\nt-tests:")
     
     t_stat_fit, p_val_fit = ttest_ind(original_results['fitness'], sharing_results['fitness'])
-    print(f"  Fitness:    t={t_stat_fit:.4f}, p={p_val_fit:.4f}", end="")
-    print(f" → {'SIGNIFICANT' if p_val_fit < 0.05 else 'Not significant'}")
+    print(f"  Fitness:   t={t_stat_fit:.4f}, p={p_val_fit:.4f}", end="")
+    print(f" -> {'SIG' if p_val_fit < 0.05 else 'NS'}")
     
     t_stat_div, p_val_div = ttest_ind(original_results['diversity'], sharing_results['diversity'])
-    print(f"  Diversity:  t={t_stat_div:.4f}, p={p_val_div:.4f}", end="")
-    print(f" → {'SIGNIFICANT' if p_val_div < 0.05 else 'Not significant'}")
+    print(f"  Diversity: t={t_stat_div:.4f}, p={p_val_div:.4f}", end="")
+    print(f" -> {'SIG' if p_val_div < 0.05 else 'NS'}")
     
-    # Diversity over generations
-    print(f"\nDiversity Over Generations (Average):")
+    # diversity over time
+    print(f"\nDiversity Over Time:")
     avg_orig_div_history = np.mean(original_results['diversity_history'], axis=0)
     avg_shar_div_history = np.mean(sharing_results['diversity_history'], axis=0)
     
-    print(f"  Generation    Original    Sharing    Improvement")
+    print(f"  Gen    Original  Sharing  Change")
     milestones = [0, N_GEN//4, N_GEN//2, 3*N_GEN//4, N_GEN]
     for gen in milestones:
         if gen < len(avg_orig_div_history):
             orig_div = avg_orig_div_history[gen]
             shar_div = avg_shar_div_history[gen]
             improvement = ((shar_div - orig_div) / orig_div * 100) if orig_div > 0 else 0
-            print(f"  {gen:5d}         {orig_div:.4f}     {shar_div:.4f}     {improvement:+.1f}%")
+            print(f"  {gen:3d}    {orig_div:.4f}   {shar_div:.4f}   {improvement:+.1f}%")
     
-    # Summary
+    # summary
     print("\n" + "="*70)
-    print("SUMMARY & INSIGHTS")
+    print("SUMMARY")
     print("="*70)
     
     print(f"\n1. FITNESS QUALITY:")
     if abs((shar_fit_mean - orig_fit_mean) / orig_fit_mean) < 0.02:
-        print(f"   ✓ Fitness Sharing maintains comparable fitness quality")
+        print(f"   [OK] Fitness Sharing maintains comparable fitness quality")
         print(f"     ({shar_fit_mean:.4f} vs {orig_fit_mean:.4f}, {abs((shar_fit_mean-orig_fit_mean)/orig_fit_mean*100):.1f}% difference)")
     elif shar_fit_mean > orig_fit_mean:
-        print(f"   ✓ Fitness Sharing achieves BETTER fitness!")
+        print(f"   [OK] Fitness Sharing achieves BETTER fitness!")
         print(f"     ({shar_fit_mean:.4f} vs {orig_fit_mean:.4f}, +{(shar_fit_mean-orig_fit_mean)/orig_fit_mean*100:.1f}%)")
     else:
-        print(f"   ⚠ Fitness Sharing has slightly lower fitness")
+        print(f"   [!] Fitness Sharing has slightly lower fitness")
         print(f"     ({shar_fit_mean:.4f} vs {orig_fit_mean:.4f}, {(shar_fit_mean-orig_fit_mean)/orig_fit_mean*100:.1f}%)")
     
     print(f"\n2. DIVERSITY PRESERVATION:")
     improvement = ((shar_div_mean - orig_div_mean) / orig_div_mean * 100)
     if improvement > 10:
-        print(f"   ✓✓ SIGNIFICANT diversity improvement: +{improvement:.1f}%")
+        print(f"   [OK][OK] SIGNIFICANT diversity improvement: +{improvement:.1f}%")
         print(f"      Final diversity: {shar_div_mean:.4f} vs {orig_div_mean:.4f}")
     elif improvement > 0:
-        print(f"   ✓ Diversity improved: +{improvement:.1f}%")
+        print(f"   [OK] Diversity improved: +{improvement:.1f}%")
         print(f"     Final diversity: {shar_div_mean:.4f} vs {orig_div_mean:.4f}")
     else:
-        print(f"   ✗ No diversity improvement observed")
+        print(f"   [X] No diversity improvement observed")
     
     print(f"\n3. COMPUTATIONAL COST:")
     overhead = ((shar_time_mean - orig_time_mean) / orig_time_mean * 100)
     if overhead < 20:
-        print(f"   ✓ Acceptable overhead: +{overhead:.1f}%")
+        print(f"   [OK] Acceptable overhead: +{overhead:.1f}%")
     else:
-        print(f"   ⚠ Significant overhead: +{overhead:.1f}%")
+        print(f"   [!] Significant overhead: +{overhead:.1f}%")
     print(f"     ({shar_time_mean:.2f}s vs {orig_time_mean:.2f}s)")
     
-    print(f"\n4. DIVERSITY MECHANISM:")
+    print(f"4. DIVERSITY MECHANISM:")
     print(f"   • Fitness sharing penalizes crowded regions")
-    print(f"   • Sharing radius σ={SHARING_RADIUS} defines niche size")
+    print(f"   • Sharing radius sigma={SHARING_RADIUS} defines niche size")
     print(f"   • Maintains diverse solutions across search space")
     print(f"   • Prevents premature convergence to single optimum")
     
     print(f"\n5. RECOMMENDATION:")
     if improvement > 10 and abs((shar_fit_mean - orig_fit_mean) / orig_fit_mean) < 0.05:
-        print(f"   ✓✓ USE FITNESS SHARING")
+        print(f"   [OK][OK] USE FITNESS SHARING")
         print(f"      - Significantly better diversity (+{improvement:.1f}%)")
         print(f"      - Maintains fitness quality")
         print(f"      - Better exploration of solution space")
     elif improvement > 5:
-        print(f"   ✓ FITNESS SHARING recommended for diversity-critical applications")
+        print(f"   [OK] FITNESS SHARING recommended for diversity-critical applications")
         print(f"      - Improved diversity (+{improvement:.1f}%)")
         print(f"      - Useful when multiple good solutions needed")
     else:
-        print(f"   → Original GA sufficient for single best solution")
+        print(f"   -> Original GA sufficient for single best solution")
         print(f"      - Faster execution")
         print(f"      - Simpler implementation")
     
@@ -516,8 +488,6 @@ def compare_algorithms():
     
     return original_results, sharing_results
 
-# ============================================================================
-# MAIN
-# ============================================================================
+# Run comparison
 if __name__ == "__main__":
     orig_results, shar_results = compare_algorithms()

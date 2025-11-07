@@ -1,28 +1,24 @@
-"""
-Parameter Management - Systematic GA Parameter Tuning
-Tunes: population size, generations, mutation prob, crossover prob, elitism
-"""
+# Parameter tuning for GA
+# Tests: population size, generations, mutation/crossover probs, elitism
 import random
 import numpy as np
 import pandas as pd
 from deap import base, creator, tools
 
-# ============================================================================
-# CONFIGURATION
-# ============================================================================
+# Config
 MIN_WEIGHT_KG = 0.02
 MAX_WEIGHT_KG = 0.5
-N_RUNS = 10  # Runs per parameter value
-ELITISM_RUNS = 2  # Fewer runs for elitism (as per pseudocode)
+N_RUNS = 10
+ELITISM_RUNS = 2
 
-# Parameter ranges to test
+# test ranges
 POP_SIZES = [50, 100, 150, 200, 250]
 GENERATIONS = [50, 100, 150, 200, 250]
 MUTATION_PROBS = [0.1, 0.2, 0.3, 0.4, 0.5]
 CROSSOVER_PROBS = [0.5, 0.6, 0.7, 0.8, 0.9]
-ELITISM_OPTIONS = [0, 1]  # 0=no elitism, 1=elitism
+ELITISM_OPTIONS = [0, 1]
 
-# Default parameters (will be updated as we find best values)
+# default params (updated as we find better ones)
 BEST_PARAMS = {
     'pop_size': 150,
     'n_gen': 150,
@@ -31,9 +27,7 @@ BEST_PARAMS = {
     'elitism': 1
 }
 
-# ============================================================================
-# DATA & FITNESS
-# ============================================================================
+# Data & fitness
 class FoodDB:
     _instance = None
     def __new__(cls):
@@ -75,13 +69,11 @@ def fitness(individual):
     
     return (base * (1 + bonus),)
 
-# ============================================================================
-# GA IMPLEMENTATION
-# ============================================================================
+# GA implementation
 def run_meal_planner(pop_size, n_gen, mut_prob, cx_prob, elitism):
-    """Run GA with specified parameters and return best fitness"""
+    # run GA with given parameters
     
-    # Setup DEAP
+    # setup
     if hasattr(creator, "FitnessMax"): del creator.FitnessMax
     if hasattr(creator, "Individual"): del creator.Individual
     creator.create("FitnessMax", base.Fitness, weights=(1.0,))
@@ -168,28 +160,24 @@ def run_meal_planner(pop_size, n_gen, mut_prob, cx_prob, elitism):
     
     return hof[0].fitness.values[0]
 
-# ============================================================================
-# PARAMETER TUNING
-# ============================================================================
+# Main tuning function
 def tune_parameters():
-    """Systematic parameter tuning following pseudocode"""
+    # sequential parameter optimization
     
     print("="*70)
-    print("PARAMETER MANAGEMENT - SYSTEMATIC GA TUNING")
+    print("PARAMETER TUNING")
     print("="*70)
-    print(f"\nTuning strategy: Sequential parameter optimization")
-    print(f"Runs per parameter value: {N_RUNS}")
+    print(f"\nStrategy: Sequential optimization")
+    print(f"Runs per value: {N_RUNS}")
     print(f"Elitism runs: {ELITISM_RUNS}")
     
     results = {}
     
-    # ========================================================================
-    # STEP 1: Tune Population Size
-    # ========================================================================
+    # Step 1: Population size
     print("\n" + "="*70)
-    print("STEP 1: TUNING POPULATION SIZE")
+    print("STEP 1: POPULATION SIZE")
     print("="*70)
-    print(f"Testing values: {POP_SIZES}")
+    print(f"Testing: {POP_SIZES}")
     print(f"Fixed: gen={BEST_PARAMS['n_gen']}, mut={BEST_PARAMS['mut_prob']}, "
           f"cx={BEST_PARAMS['cx_prob']}, elitism={BEST_PARAMS['elitism']}")
     
@@ -206,19 +194,17 @@ def tune_parameters():
         
         mean_fit = np.mean(fitness_vals)
         pop_results[pop_size] = {'mean': mean_fit, 'std': np.std(fitness_vals), 'all': fitness_vals}
-        print(f"→ Mean: {mean_fit:.4f}")
+        print(f"-> Mean: {mean_fit:.4f}")
     
     best_pop = max(pop_results.keys(), key=lambda k: pop_results[k]['mean'])
     BEST_PARAMS['pop_size'] = best_pop
     results['pop_size'] = pop_results
     
-    print(f"\n✓ Best population size: {best_pop} (mean fitness: {pop_results[best_pop]['mean']:.4f})")
+    print(f"\n[OK] Best pop size: {best_pop} (mean: {pop_results[best_pop]['mean']:.4f})")
     
-    # ========================================================================
-    # STEP 2: Tune Number of Generations
-    # ========================================================================
+    # Step 2: Generations
     print("\n" + "="*70)
-    print("STEP 2: TUNING NUMBER OF GENERATIONS")
+    print("STEP 2: GENERATIONS")
     print("="*70)
     print(f"Testing values: {GENERATIONS}")
     print(f"Fixed: pop={BEST_PARAMS['pop_size']}, mut={BEST_PARAMS['mut_prob']}, "
@@ -237,19 +223,17 @@ def tune_parameters():
         
         mean_fit = np.mean(fitness_vals)
         gen_results[n_gen] = {'mean': mean_fit, 'std': np.std(fitness_vals), 'all': fitness_vals}
-        print(f"→ Mean: {mean_fit:.4f}")
+        print(f"-> Mean: {mean_fit:.4f}")
     
     best_gen = max(gen_results.keys(), key=lambda k: gen_results[k]['mean'])
     BEST_PARAMS['n_gen'] = best_gen
     results['n_gen'] = gen_results
     
-    print(f"\n✓ Best generations: {best_gen} (mean fitness: {gen_results[best_gen]['mean']:.4f})")
+    print(f"\n[OK] Best generations: {best_gen} (mean: {gen_results[best_gen]['mean']:.4f})")
     
-    # ========================================================================
-    # STEP 3: Tune Mutation Probability
-    # ========================================================================
+    # Step 3: Mutation probability
     print("\n" + "="*70)
-    print("STEP 3: TUNING MUTATION PROBABILITY")
+    print("STEP 3: MUTATION PROBABILITY")
     print("="*70)
     print(f"Testing values: {MUTATION_PROBS}")
     print(f"Fixed: pop={BEST_PARAMS['pop_size']}, gen={BEST_PARAMS['n_gen']}, "
@@ -268,19 +252,17 @@ def tune_parameters():
         
         mean_fit = np.mean(fitness_vals)
         mut_results[mut_prob] = {'mean': mean_fit, 'std': np.std(fitness_vals), 'all': fitness_vals}
-        print(f"→ Mean: {mean_fit:.4f}")
+        print(f"-> Mean: {mean_fit:.4f}")
     
     best_mut = max(mut_results.keys(), key=lambda k: mut_results[k]['mean'])
     BEST_PARAMS['mut_prob'] = best_mut
     results['mut_prob'] = mut_results
     
-    print(f"\n✓ Best mutation prob: {best_mut} (mean fitness: {mut_results[best_mut]['mean']:.4f})")
+    print(f"\n[OK] Best mutation: {best_mut} (mean: {mut_results[best_mut]['mean']:.4f})")
     
-    # ========================================================================
-    # STEP 4: Tune Crossover Probability
-    # ========================================================================
+    # Step 4: Crossover probability
     print("\n" + "="*70)
-    print("STEP 4: TUNING CROSSOVER PROBABILITY")
+    print("STEP 4: CROSSOVER PROBABILITY")
     print("="*70)
     print(f"Testing values: {CROSSOVER_PROBS}")
     print(f"Fixed: pop={BEST_PARAMS['pop_size']}, gen={BEST_PARAMS['n_gen']}, "
@@ -299,24 +281,22 @@ def tune_parameters():
         
         mean_fit = np.mean(fitness_vals)
         cx_results[cx_prob] = {'mean': mean_fit, 'std': np.std(fitness_vals), 'all': fitness_vals}
-        print(f"→ Mean: {mean_fit:.4f}")
+        print(f"-> Mean: {mean_fit:.4f}")
     
     best_cx = max(cx_results.keys(), key=lambda k: cx_results[k]['mean'])
     BEST_PARAMS['cx_prob'] = best_cx
     results['cx_prob'] = cx_results
     
-    print(f"\n✓ Best crossover prob: {best_cx} (mean fitness: {cx_results[best_cx]['mean']:.4f})")
+    print(f"\n[OK] Best crossover: {best_cx} (mean: {cx_results[best_cx]['mean']:.4f})")
     
-    # ========================================================================
-    # STEP 5: Tune Elitism
-    # ========================================================================
+    # Step 5: Elitism
     print("\n" + "="*70)
-    print("STEP 5: TUNING ELITISM")
+    print("STEP 5: ELITISM")
     print("="*70)
-    print(f"Testing values: {ELITISM_OPTIONS} (0=no elitism, 1=elitism)")
+    print(f"Testing: {ELITISM_OPTIONS} (0=off, 1=on)")
     print(f"Fixed: pop={BEST_PARAMS['pop_size']}, gen={BEST_PARAMS['n_gen']}, "
           f"mut={BEST_PARAMS['mut_prob']}, cx={BEST_PARAMS['cx_prob']}")
-    print(f"Note: Only {ELITISM_RUNS} runs per value (as per pseudocode)")
+    print(f"Note: Only {ELITISM_RUNS} runs per value")
     
     elitism_results = {}
     for elitism in ELITISM_OPTIONS:
@@ -331,48 +311,45 @@ def tune_parameters():
         
         mean_fit = np.mean(fitness_vals)
         elitism_results[elitism] = {'mean': mean_fit, 'std': np.std(fitness_vals), 'all': fitness_vals}
-        print(f"→ Mean: {mean_fit:.4f}")
+        print(f"-> Mean: {mean_fit:.4f}")
     
     best_elitism = max(elitism_results.keys(), key=lambda k: elitism_results[k]['mean'])
     BEST_PARAMS['elitism'] = best_elitism
     results['elitism'] = elitism_results
     
-    print(f"\n✓ Best elitism: {best_elitism} (mean fitness: {elitism_results[best_elitism]['mean']:.4f})")
+    print(f"\n[OK] Best elitism: {best_elitism} (mean: {elitism_results[best_elitism]['mean']:.4f})")
     
-    # ========================================================================
-    # FINAL SUMMARY
-    # ========================================================================
+    # Final summary
     print("\n" + "="*70)
-    print("TUNING COMPLETE - OPTIMAL PARAMETERS")
+    print("OPTIMAL PARAMETERS")
     print("="*70)
     
     print(f"\nPopulation Size:     {BEST_PARAMS['pop_size']}")
     print(f"Number of Generations: {BEST_PARAMS['n_gen']}")
     print(f"Mutation Probability:  {BEST_PARAMS['mut_prob']}")
     print(f"Crossover Probability: {BEST_PARAMS['cx_prob']}")
-    print(f"Elitism:              {BEST_PARAMS['elitism']} ({'enabled' if BEST_PARAMS['elitism']==1 else 'disabled'})")
+    print(f"Elitism:              {BEST_PARAMS['elitism']} ({'on' if BEST_PARAMS['elitism']==1 else 'off'})")
     
     print("\n" + "="*70)
-    print("DETAILED RESULTS SUMMARY")
+    print("DETAILED RESULTS")
     print("="*70)
     
     for param_name, param_results in results.items():
         print(f"\n{param_name.upper()}:")
         for value, stats in sorted(param_results.items()):
-            marker = "★" if value == BEST_PARAMS[param_name] else " "
+            marker = "[*]" if value == BEST_PARAMS[param_name] else "   "
             print(f"  {marker} {value}: mean={stats['mean']:.4f}, std={stats['std']:.4f}")
     
     print("\n" + "="*70 + "\n")
     
     return BEST_PARAMS, results
 
-# ============================================================================
-# MAIN
-# ============================================================================
+# Run tuning
 if __name__ == "__main__":
+    # print("Starting parameter tuning...")  # TODO: remove
     best_params, all_results = tune_parameters()
     
-    print("Recommended configuration for meal_planner.py:")
+    print("\nRecommended config:")
     print(f"  N_POP = {best_params['pop_size']}")
     print(f"  N_GEN = {best_params['n_gen']}")
     print(f"  MUT_PB = {best_params['mut_prob']}")
